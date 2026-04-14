@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SOC Live Monitoring Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;500;600;700;800&family=Barlow+Condensed:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-deep:    #04080f;
+  --bg-panel:   #080f1c;
+  --bg-card:    #0c1526;
+  --bg-row:     #0e1a2e;
+  --accent:     #00e5ff;
+  --accent2:    #00ff88;
+  --danger:     #ff3d5a;
+  --warning:    #ffaa00;
+  --success:    #00e676;
+  --partial:    #ff9800;
+  --border:     rgba(0,229,255,0.12);
+  --border2:    rgba(0,229,255,0.06);
+  --text:       #d8eaf8;
+  --text-dim:   #526882;
+  --font-main:  'Exo 2', sans-serif;
+  --font-head:  'Barlow Condensed', sans-serif;
+  --font-mono:  'Share Tech Mono', monospace;
+  --glow:       0 0 20px rgba(0,229,255,0.15);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-main);
+  background: var(--bg-deep);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 300px;
+  background: radial-gradient(ellipse at 50% -10%, rgba(0,100,180,0.12) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap { position: relative; z-index: 1; }
+
+/* ========== HEADER ========== */
+.header {
+  background: linear-gradient(180deg, rgba(10,20,40,0.98) 0%, rgba(8,15,28,0.95) 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 13px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(12px);
+}
+
+.header-left { display: flex; align-items: center; gap: 16px; }
+
+.soc-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-icon {
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, #00e5ff, #0060ff);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  box-shadow: 0 0 18px rgba(0,229,255,0.35);
+  flex-shrink: 0;
+}
+
+.header-title h1 {
+  font-family: var(--font-head);
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+.header-title p {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.5px;
+}
+
+.sys-info-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: rgba(0,229,255,0.04);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 6px 16px;
+}
+
+.sys-info-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sys-info-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.sys-info-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.live-badge {
+  background: rgba(0,230,118,0.12);
+  border: 1px solid rgba(0,230,118,0.4);
+  color: var(--success);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: 1px;
+}
+.live-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; box-shadow: 0 0 0 0 rgba(0,230,118,0.6); }
+  50%      { opacity:0.6; box-shadow: 0 0 0 5px rgba(0,230,118,0); }
+}
+
+.header-btn {
+  background: rgba(0,229,255,0.07);
+  border: 1px solid rgba(0,229,255,0.25);
+  color: var(--accent);
+  font-family: var(--font-main);
+  font-size: 11px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 5px;
+  font-weight: 500;
+}
+.header-btn:hover { background: rgba(0,229,255,0.16); border-color: rgba(0,229,255,0.5); }
+
+.clock {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+  background: rgba(0,229,255,0.06);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 14px;
+  letter-spacing: 1.5px;
+}
+
+.refresh-info {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+/* ========== METRICS ========== */
+.metrics-section {
+  padding: 14px 24px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 10px;
+}
+
+.metric-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 13px 8px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  cursor: default;
+}
+.metric-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0,229,255,0.3);
+  box-shadow: var(--glow);
+}
+.metric-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  border-radius: 10px 10px 0 0;
+}
+.mc-green::before  { background: linear-gradient(90deg, var(--success), #00b248); }
+.mc-orange::before { background: linear-gradient(90deg, var(--warning), #e65100); }
+.mc-red::before    { background: linear-gradient(90deg, var(--danger),  #b71c1c); }
+.mc-yellow::before { background: linear-gradient(90deg, #ffee58, #f9a825); }
+.mc-cyan::before   { background: linear-gradient(90deg, var(--accent),  #0060ff); }
+.mc-blue::before   { background: linear-gradient(90deg, #2979ff, #1565c0); }
+.mc-purple::before { background: linear-gradient(90deg, #e040fb, #7b1fa2); }
+.mc-teal::before   { background: linear-gradient(90deg, #1de9b6, #00695c); }
+
+.metric-card .val {
+  font-family: var(--font-head);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  transition: opacity 0.4s;
+}
+.metric-card .lbl {
+  font-size: 9px;
+  color: var(--text-dim);
+  margin-top: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.metric-card .trend {
+  font-size: 10px;
+  margin-top: 5px;
+  font-family: var(--font-mono);
+}
+.trend-up   { color: var(--danger); }
+.trend-down { color: var(--success); }
+.trend-same { color: var(--text-dim); }
+
+.v-green  { color: var(--success); }
+.v-orange { color: var(--warning); }
+.v-red    { color: var(--danger); }
+.v-yellow { color: #ffee58; }
+.v-cyan   { color: var(--accent); }
+.v-blue   { color: #2979ff; }
+.v-purple { color: #e040fb; }
+.v-teal   { color: #1de9b6; }
+
+/* ========== LIVE SYSTEM GAUGES ========== */
+.system-gauges {
+  padding: 14px 24px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.gauge-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gauge-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.gauge-title {
+  font-family: var(--font-head);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.gauge-value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.gauge-bar-bg {
+  height: 8px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.gauge-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.8s ease, background 0.5s;
+}
+
+.gauge-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ========== MID SECTION ========== */
+.mid-section {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.categories {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 16px 24px;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+}
+
+.cat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 14px;
+  transition: border-color 0.2s;
+}
+.cat-card:hover { border-color: rgba(0,229,255,0.28); }
+
+.cat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.cat-name { font-size: 11px; font-weight: 600; color: var(--text); }
+.cat-pct  { font-family: var(--font-head); font-size: 22px; font-weight: 700; margin-bottom: 5px; }
+.prog-bg  { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.07); }
+.prog-fill { height: 100%; border-radius: 3px; transition: width 0.8s ease; }
+.cat-sub  { font-size: 10px; color: var(--text-dim); margin-top: 5px; }
+
+/* ========== CHARTS PANEL ========== */
+.charts-panel {
+  background: var(--bg-panel);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chart-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 12px;
+}
+.chart-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 10px;
+  font-family: var(--font-head);
+}
+
+/* ========== ALERTS TICKER ========== */
+.alerts-bar {
+  background: rgba(255,61,90,0.07);
+  border-top: 1px solid rgba(255,61,90,0.2);
+  border-bottom: 1px solid rgba(255,61,90,0.2);
+  padding: 7px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+}
+.alerts-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--danger);
+  white-space: nowrap;
+  letter-spacing: 1px;
+  display: flex; align-items: center; gap: 6px;
+}
+.alerts-ticker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #ff8fa3;
+  white-space: nowrap;
+  overflow: hidden;
+  flex: 1;
+}
+.ticker-inner {
+  display: inline-block;
+  animation: scroll-ticker 40s linear infinite;
+}
+@keyframes scroll-ticker {
+  0%   { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+/* ========== TABS ========== */
+.tabs-section {
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+}
+.tab {
+  padding: 11px 16px;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  transition: all 0.2s;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+.tab:hover { color: var(--accent); }
+.tab.active {
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
+  font-weight: 600;
+}
+
+/* ========== FILTERS ========== */
+.controls {
+  background: var(--bg-panel);
+  padding: 11px 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 7px 14px;
+  flex: 1;
+  min-width: 200px;
+  transition: border-color 0.2s;
+}
+.search-box:focus-within { border-color: rgba(0,229,255,0.45); }
+.search-box input {
+  border: none; outline: none;
+  font-size: 12px;
+  color: var(--text);
+  width: 100%;
+  background: transparent;
+  font-family: var(--font-main);
+}
+.search-box input::placeholder { color: var(--text-dim); }
+
+.filter-select {
+  background: var(--bg-card);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-main);
+  transition: border-color 0.2s;
+}
+.filter-select:focus { outline: none; border-color: rgba(0,229,255,0.45); }
+.filter-select option { background: #0c1526; }
+
+.count-text {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* ========== TABLE ========== */
+.table-wrap {
+  overflow-x: auto;
+  background: var(--bg-panel);
+  padding: 0 24px 32px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  min-width: 1200px;
+}
+thead tr {
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border);
+}
+thead th {
+  padding: 12px 10px;
+  text-align: left;
+  font-family: var(--font-head);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+tbody tr {
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  transition: background 0.15s;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+tbody tr:hover { background: rgba(0,229,255,0.035); }
+tbody td {
+  padding: 10px 10px;
+  color: var(--text);
+  vertical-align: top;
+}
+
+/* badges */
+.ctrl-ref {
+  background: rgba(0,229,255,0.08);
+  color: #00e5ff;
+  border: 1px solid rgba(0,229,255,0.25);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 9px;
+  font-weight: 600;
+  margin: 1px;
+  font-family: var(--font-mono);
+}
+.tag-firewall { background: rgba(52,152,219,0.15); color: #5dade2; border: 1px solid rgba(52,152,219,0.3); }
+.tag-ids      { background: rgba(230,126,34,0.15); color: #eb984e; border: 1px solid rgba(230,126,34,0.3); }
+.tag-router   { background: rgba(155,89,182,0.15); color: #c39bd3; border: 1px solid rgba(155,89,182,0.3); }
+.tag-siem     { background: rgba(0,230,118,0.12);  color: #00e676; border: 1px solid rgba(0,230,118,0.25); }
+.tag-dlp      { background: rgba(255,61,90,0.12);  color: #ff6b88; border: 1px solid rgba(255,61,90,0.25); }
+.tag-edr      { background: rgba(0,229,255,0.10);  color: #7de8f7; border: 1px solid rgba(0,229,255,0.25); }
+.tag-other    { background: rgba(149,165,166,0.12); color: #aab7b8; border: 1px solid rgba(149,165,166,0.25); }
+
+.priority-badge {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 3px 9px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  font-family: var(--font-mono);
+}
+.p-critical { background: rgba(255,61,90,0.15);  color: #ff5f7e; border: 1px solid rgba(255,61,90,0.35); }
+.p-high     { background: rgba(255,170,0,0.15);   color: #ffb74d; border: 1px solid rgba(255,170,0,0.3); }
+.p-medium   { background: rgba(0,230,118,0.12);   color: #66bb6a; border: 1px solid rgba(0,230,118,0.25); }
+.p-low      { background: rgba(0,229,255,0.10);   color: #7de8f7; border: 1px solid rgba(0,229,255,0.25); }
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  font-family: var(--font-mono);
+}
+.s-compliant { background: rgba(0,230,118,0.12);  color: #00e676; border: 1px solid rgba(0,230,118,0.3); }
+.s-partial   { background: rgba(255,152,0,0.12);   color: #ff9800; border: 1px solid rgba(255,152,0,0.3); }
+.s-non       { background: rgba(255,61,90,0.12);   color: #ff3d5a; border: 1px solid rgba(255,61,90,0.3); }
+.s-dot { width: 5px; height: 5px; border-radius: 50%; }
+.s-compliant .s-dot { background: #00e676; }
+.s-partial .s-dot   { background: #ff9800; }
+.s-non .s-dot       { background: #ff3d5a; animation: pulse 1.2s infinite; }
+
+.query-code {
+  background: #020810;
+  color: #00e5ff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  max-width: 190px;
+  word-break: break-all;
+  line-height: 1.5;
+  border: 1px solid rgba(0,229,255,0.13);
+}
+
+.mitre-tag {
+  background: rgba(224,64,251,0.07);
+  color: #ce93d8;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  border: 1px solid rgba(224,64,251,0.2);
+}
+
+/* ========== TOAST ========== */
+#toast {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 12px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  z-index: 999;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.35s ease;
+  max-width: 320px;
+  box-shadow: 0 0 20px rgba(0,229,255,0.1);
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+
+/* ========== SYSTEM STATUS PANEL ========== */
+.sys-status-row {
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.sys-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-card);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.sys-pill-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sp-ok   .sys-pill-dot { background: var(--success); }
+.sp-warn .sys-pill-dot { background: var(--warning); animation: pulse 1s infinite; }
+.sp-crit .sys-pill-dot { background: var(--danger);  animation: pulse 0.7s infinite; }
+
+.sp-ok   { color: #80cbc4; }
+.sp-warn { color: var(--warning); border-color: rgba(255,170,0,0.2); }
+.sp-crit { color: var(--danger);  border-color: rgba(255,61,90,0.2); }
+
+/* ========== RESPONSIVE ========== */
+@media (max-width: 1200px) {
+  .metrics-grid { grid-template-columns: repeat(4,1fr); }
+  .system-gauges { grid-template-columns: repeat(2,1fr); }
+  .mid-section  { grid-template-columns: 1fr; }
+  .categories   { grid-template-columns: repeat(3,1fr); border-right: none; border-bottom: 1px solid var(--border); }
+}
+@media (max-width: 700px) {
+  .metrics-grid { grid-template-columns: repeat(2,1fr); }
+  .categories   { grid-template-columns: repeat(2,1fr); }
+  .system-gauges { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="soc-logo">
+      <div class="logo-icon">🛡️</div>
+      <div class="header-title">
+        <h1>SOC Live Monitoring Dashboard</h1>
+        <p id="hostInfo">HOST: Loading... &nbsp;|&nbsp; OS: Detecting... &nbsp;|&nbsp; Browser: Detecting...</p>
+      </div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="refresh-info" id="refreshInfo">Next refresh: 30s</span>
+    <button class="header-btn" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="header-btn" onclick="forceRefresh()">↻ Refresh Now</button>
+    <div class="live-badge"><span class="live-dot"></span>LIVE</div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- SYSTEM STATUS PILLS -->
+<div class="sys-status-row" id="sysStatusRow">
+  <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);letter-spacing:1px;">SYSTEM STATUS:</span>
+  <div class="sys-pill sp-ok" id="pill-browser"><span class="sys-pill-dot"></span><span id="pill-browser-txt">Browser: OK</span></div>
+  <div class="sys-pill sp-ok" id="pill-network"><span class="sys-pill-dot"></span><span id="pill-network-txt">Network: Online</span></div>
+  <div class="sys-pill sp-ok" id="pill-mem"><span class="sys-pill-dot"></span><span id="pill-mem-txt">Memory: OK</span></div>
+  <div class="sys-pill sp-ok" id="pill-battery"><span class="sys-pill-dot"></span><span id="pill-battery-txt">Battery: Checking...</span></div>
+  <div class="sys-pill sp-ok" id="pill-conn"><span class="sys-pill-dot"></span><span id="pill-conn-txt">Connection: Checking...</span></div>
+  <div class="sys-pill sp-ok" id="pill-visibility"><span class="sys-pill-dot"></span><span id="pill-visibility-txt">Tab: Active</span></div>
+  <div class="sys-pill sp-ok" id="pill-uptime"><span class="sys-pill-dot"></span><span id="pill-uptime-txt">Uptime: 0s</span></div>
+</div>
+
+<!-- METRICS -->
+<div class="metrics-section">
+  <div class="metrics-grid">
+    <div class="metric-card mc-green">
+      <div class="val v-green" id="m-compliance">--</div>
+      <div class="lbl">Overall Compliance</div>
+      <div class="trend" id="t-compliance">→ stable</div>
+    </div>
+    <div class="metric-card mc-orange">
+      <div class="val v-orange" id="m-alerts">--</div>
+      <div class="lbl">Active Alerts</div>
+      <div class="trend" id="t-alerts">→ stable</div>
+    </div>
+    <div class="metric-card mc-red">
+      <div class="val v-red" id="m-violations">--</div>
+      <div class="lbl">Critical Violations</div>
+      <div class="trend" id="t-violations">→ stable</div>
+    </div>
+    <div class="metric-card mc-yellow">
+      <div class="val v-yellow" id="m-partial">--</div>
+      <div class="lbl">Partial Controls</div>
+      <div class="trend" id="t-partial">→ stable</div>
+    </div>
+    <div class="metric-card mc-cyan">
+      <div class="val v-cyan" id="m-compliant">--</div>
+      <div class="lbl">Compliant Controls</div>
+      <div class="trend" id="t-compliant">→ stable</div>
+    </div>
+    <div class="metric-card mc-blue">
+      <div class="val v-blue" id="m-devices">--</div>
+      <div class="lbl">Monitored Sources</div>
+      <div class="trend" id="t-devices">→ stable</div>
+    </div>
+    <div class="metric-card mc-purple">
+      <div class="val v-purple" id="m-events">--</div>
+      <div class="lbl">Events / Min</div>
+      <div class="trend" id="t-events">→ stable</div>
+    </div>
+    <div class="metric-card mc-teal">
+      <div class="val v-teal" id="m-latency">--</div>
+      <div class="lbl">Avg Response (ms)</div>
+      <div class="trend" id="t-latency">→ stable</div>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE SYSTEM GAUGES -->
+<div class="system-gauges">
+  <!-- Memory Gauge -->
+  <div class="gauge-card">
+    <div class="gauge-header">
+      <span class="gauge-title">💾 Memory Usage</span>
+      <span class="gauge-value" id="gv-mem">--</span>
+    </div>
+    <div class="gauge-bar-bg">
+      <div class="gauge-bar-fill" id="gb-mem" style="width:0%;background:#00e5ff;"></div>
+    </div>
+    <div class="gauge-sub">
+      <span id="gs-mem-used">Used: --</span>
+      <span id="gs-mem-total">Total: --</span>
+    </div>
+  </div>
+  <!-- Network Gauge -->
+  <div class="gauge-card">
+    <div class="gauge-header">
+      <span class="gauge-title">🌐 Network Quality</span>
+      <span class="gauge-value" id="gv-net">--</span>
+    </div>
+    <div class="gauge-bar-bg">
+      <div class="gauge-bar-fill" id="gb-net" style="width:0%;background:#00e676;"></div>
+    </div>
+    <div class="gauge-sub">
+      <span id="gs-net-type">Type: --</span>
+      <span id="gs-net-speed">Speed: --</span>
+    </div>
+  </div>
+  <!-- Session Gauge -->
+  <div class="gauge-card">
+    <div class="gauge-header">
+      <span class="gauge-title">⏱️ Session Health</span>
+      <span class="gauge-value" id="gv-session">--</span>
+    </div>
+    <div class="gauge-bar-bg">
+      <div class="gauge-bar-fill" id="gb-session" style="width:0%;background:#e040fb;"></div>
+    </div>
+    <div class="gauge-sub">
+      <span id="gs-session-dur">Duration: --</span>
+      <span id="gs-session-nav">Nav Type: --</span>
+    </div>
+  </div>
+  <!-- Battery Gauge -->
+  <div class="gauge-card">
+    <div class="gauge-header">
+      <span class="gauge-title">🔋 Battery Status</span>
+      <span class="gauge-value" id="gv-battery">--</span>
+    </div>
+    <div class="gauge-bar-bg">
+      <div class="gauge-bar-fill" id="gb-battery" style="width:0%;background:#ffaa00;"></div>
+    </div>
+    <div class="gauge-sub">
+      <span id="gs-battery-charging">Status: --</span>
+      <span id="gs-battery-time">Time Left: --</span>
+    </div>
+  </div>
+</div>
+
+<!-- MID SECTION -->
+<div class="mid-section">
+  <div class="categories">
+    <div class="cat-card">
+      <div class="cat-top"><span class="cat-name">🔒 Network Security</span></div>
+      <div class="cat-pct" style="color:#00e676;" id="cp-network">85%</div>
+      <div class="prog-bg"><div class="prog-fill" id="pb-network" style="width:85%;background:#00e676;"></div></div>
+      <div class="cat-sub" id="cs-network">17/20 Controls Compliant</div>
+    </div>
+    <div class="cat-card">
+      <div class="cat-top"><span class="cat-name">🔑 Access Control</span></div>
+      <div class="cat-pct" style="color:#ff9800;" id="cp-access">72%</div>
+      <div class="prog-bg"><div class="prog-fill" id="pb-access" style="width:72%;background:#ff9800;"></div></div>
+      <div class="cat-sub" id="cs-access">13/18 Controls Compliant</div>
+    </div>
+    <div class="cat-card">
+      <div class="cat-top"><span class="cat-name">📋 Log Management</span></div>
+      <div class="cat-pct" style="color:#00e676;" id="cp-log">88%</div>
+      <div class="prog-bg"><div class="prog-fill" id="pb-log" style="width:88%;background:#00e676;"></div></div>
+      <div class="cat-sub" id="cs-log">15/17 Controls Compliant</div>
+    </div>
+    <div class="cat-card">
+      <div class="cat-top"><span class="cat-name">🛡️ Endpoint Security</span></div>
+      <div class="cat-pct" style="color:#ff3d5a;" id="cp-endpoint">61%</div>
+      <div class="prog-bg"><div class="prog-fill" id="pb-endpoint" style="width:61%;background:#ff3d5a;"></div></div>
+      <div class="cat-sub" id="cs-endpoint">11/18 Controls Compliant</div>
+    </div>
+    <div class="cat-card">
+      <div class="cat-top"><span class="cat-name">⚡ Incident Response</span></div>
+      <div class="cat-pct" style="color:#ff9800;" id="cp-incident">74%</div>
+      <div class="prog-bg"><div class="prog-fill" id="pb-incident" style="width:74%;background:#ff9800;"></div></div>
+      <div class="cat-sub" id="cs-incident">14/19 Controls Compliant</div>
+    </div>
+    <div class="cat-card">
+      <div class="cat-top"><span class="cat-name">🔐 Data Protection</span></div>
+      <div class="cat-pct" style="color:#ff3d5a;" id="cp-dlp">65%</div>
+      <div class="prog-bg"><div class="prog-fill" id="pb-dlp" style="width:65%;background:#ff3d5a;"></div></div>
+      <div class="cat-sub" id="cs-dlp">13/20 Controls Compliant</div>
+    </div>
+  </div>
+
+  <div class="charts-panel">
+    <div class="chart-box">
+      <div class="chart-title">📈 Compliance Trend (Live)</div>
+      <div style="position:relative;height:140px;width:100%;">
+        <canvas id="trendChart" style="display:block;"></canvas>
+      </div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">🔴 Alert Distribution</div>
+      <div style="position:relative;height:120px;width:100%;">
+        <canvas id="alertChart" style="display:block;"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ALERTS TICKER -->
+<div class="alerts-bar">
+  <div class="alerts-label">
+    <span style="animation:pulse 1s infinite;display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--danger);"></span>
+    LIVE ALERTS
+  </div>
+  <div class="alerts-ticker">
+    <span class="ticker-inner" id="tickerText"></span>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs-section" id="tabsBar">
+  <div class="tab active" data-cat="All">📋 All Controls</div>
+  <div class="tab" data-cat="Network Security">🌐 Network Security</div>
+  <div class="tab" data-cat="Access Control">🔑 Access Control</div>
+  <div class="tab" data-cat="Endpoint Security">🛡️ Endpoint Security</div>
+  <div class="tab" data-cat="Log Management">📊 Log Management</div>
+  <div class="tab" data-cat="Incident Response">⚡ Incident Response</div>
+  <div class="tab" data-cat="Data Protection">🔐 Data Protection</div>
+  <div class="tab" data-cat="Vulnerability Mgmt">🔍 Vulnerability Mgmt</div>
+  <div class="tab" data-cat="Patch Management">🔧 Patch Management</div>
+</div>
+
+<!-- FILTERS -->
+<div class="controls">
+  <div class="search-box">
+    <span style="color:var(--text-dim);font-size:14px;">🔍</span>
+    <input type="text" id="searchInput" placeholder="Search controls, devices, categories..."/>
+  </div>
+  <select class="filter-select" id="statusFilter">
+    <option value="">All Status</option>
+    <option value="Compliant">Compliant</option>
+    <option value="Partial">Partial</option>
+    <option value="Non-Compliant">Non-Compliant</option>
+  </select>
+  <select class="filter-select" id="priorityFilter">
+    <option value="">All Priority</option>
+    <option value="Critical">Critical</option>
+    <option value="High">High</option>
+    <option value="Medium">Medium</option>
+    <option value="Low">Low</option>
+  </select>
+  <select class="filter-select" id="deviceFilter">
+    <option value="">All Devices</option>
+    <option value="Firewall">Firewall</option>
+    <option value="IDS">IDS</option>
+    <option value="SIEM">SIEM</option>
+    <option value="EDR">EDR</option>
+    <option value="DLP">DLP</option>
+  </select>
+  <div class="count-text" id="countText">Showing 0 of 0 controls</div>
+</div>
+
+<!-- TABLE -->
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Control ID</th>
+        <th>Compliance Control</th>
+        <th>Category</th>
+        <th>Priority</th>
+        <th>Source Devices</th>
+        <th>SIEM / Query</th>
+        <th>Alert Name in SOC</th>
+        <th>Detection Freq</th>
+        <th>RTO / Response</th>
+        <th>Status</th>
+        <th>MITRE ATT&CK</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+</div><!-- /wrap -->
+<div id="toast"></div>
+
+<script>
+/* =============================================
+   CONTROL DATA (no RBI references)
+============================================= */
+const baseData = [
+  { ref:"SOC-NET-001", control:"Perimeter Firewall — Inbound/Outbound Traffic Control",   cat:"Network Security",    priority:"Critical", devices:["Firewall","IDS","Router"], query:"index=firewall action=deny | stats count by src_ip dst_ip | where count>100",       alert:"Excessive Denied Traffic from External IP",   freq:"Real-time",     rto:"< 15 mins", status:"Compliant",     mitre:"T1190 - Exploit Public" },
+  { ref:"SOC-NET-002", control:"IDS/IPS — Intrusion Detection & Prevention System",        cat:"Network Security",    priority:"Critical", devices:["IDS","Firewall"],           query:"index=ids severity=critical | stats count by signature src_ip",                   alert:"Critical IPS Signature Match",                freq:"Real-time",     rto:"< 10 mins", status:"Compliant",     mitre:"T1059 - Command Scripting" },
+  { ref:"SOC-IAM-001", control:"Privileged Access Management — Admin Account Control",     cat:"Access Control",     priority:"High",     devices:["SIEM","IAM"],               query:"index=ad EventCode=4728 OR 4732 | stats count by user group",                     alert:"Privileged Group Modification",               freq:"Every 15 mins", rto:"< 30 mins", status:"Partial",       mitre:"T1078 - Valid Accounts" },
+  { ref:"SOC-IAM-002", control:"Multi-Factor Authentication — Remote Access Control",      cat:"Access Control",     priority:"Critical", devices:["IAM","VPN"],                query:"index=vpn status=failed | stats count by user src_ip | where count>5",           alert:"MFA Bypass Attempt on VPN",                   freq:"Real-time",     rto:"< 15 mins", status:"Non-Compliant",  mitre:"T1556 - Modify Auth" },
+  { ref:"SOC-LOG-001", control:"Centralized Log Management — SIEM Integration",            cat:"Log Management",     priority:"High",     devices:["SIEM","Firewall","EDR"],    query:"index=syslog | stats count by host | where count<100",                           alert:"Log Source Forwarding Failure",               freq:"Every 5 mins",  rto:"< 20 mins", status:"Compliant",     mitre:"T1562 - Impair Defenses" },
+  { ref:"SOC-LOG-002", control:"Audit Log Retention — 180 Day Compliance",                 cat:"Log Management",     priority:"Medium",   devices:["SIEM"],                     query:"index=audit | stats max(age_days) by log_type | where max>180",                  alert:"Audit Log Retention Breach",                  freq:"Daily",         rto:"< 4 hours", status:"Compliant",     mitre:"T1070 - Indicator Removal" },
+  { ref:"SOC-EPT-001", control:"Endpoint Detection & Response — Malware Control",          cat:"Endpoint Security",  priority:"Critical", devices:["EDR"],                      query:"index=edr event_type=malware | stats count by host file_name",                   alert:"Malware Detected on Endpoint",                freq:"Real-time",     rto:"< 10 mins", status:"Non-Compliant",  mitre:"T1204 - User Execution" },
+  { ref:"SOC-EPT-002", control:"USB & Removable Media — Device Control Policy",            cat:"Endpoint Security",  priority:"High",     devices:["EDR","DLP"],                query:"index=edr event=usb_insert | stats count by host user | where count>0",         alert:"Unauthorized USB Device Detected",            freq:"Real-time",     rto:"< 15 mins", status:"Partial",       mitre:"T1091 - Removable Media" },
+  { ref:"SOC-INC-001", control:"Incident Response Plan — Activation & Escalation",        cat:"Incident Response",  priority:"High",     devices:["SIEM","Ticketing"],         query:"index=incidents severity=P1 status=open | stats count by assignee",              alert:"P1 Incident Not Acknowledged",                freq:"Every 10 mins", rto:"< 30 mins", status:"Partial",       mitre:"T1486 - Data Encrypted" },
+  { ref:"SOC-DLP-001", control:"Data Loss Prevention — Email & Web Gateway",               cat:"Data Protection",    priority:"High",     devices:["DLP","Proxy"],              query:"index=dlp action=block | stats count by user data_type | where count>10",       alert:"Sensitive Data Exfiltration Attempt",         freq:"Real-time",     rto:"< 20 mins", status:"Compliant",     mitre:"T1048 - Exfiltration" },
+  { ref:"SOC-DLP-002", control:"Encryption — Data at Rest & Transit Policy",               cat:"Data Protection",    priority:"Critical", devices:["DLP","SIEM"],               query:"index=crypto cert_expiry<30 | stats count by host cert_name",                    alert:"SSL Certificate Expiry Warning",              freq:"Daily",         rto:"< 4 hours", status:"Partial",       mitre:"T1573 - Encrypted Channel" },
+  { ref:"SOC-VUL-001", control:"Vulnerability Assessment — Monthly Scan Compliance",       cat:"Vulnerability Mgmt", priority:"Medium",   devices:["Scanner","SIEM"],           query:"index=vuln severity=critical | stats count by host cve | where count>0",        alert:"Critical CVE Unpatched > 30 Days",            freq:"Daily",         rto:"< 4 hours", status:"Partial",       mitre:"T1203 - Exploitation" },
+  { ref:"SOC-PAT-001", control:"Patch Management — Critical OS & Application Patching",    cat:"Patch Management",   priority:"High",     devices:["SIEM","EDR"],               query:"index=patch status=failed | stats count by host patch_id",                       alert:"Critical Patch Deployment Failure",           freq:"Every 6 hours", rto:"< 2 hours", status:"Compliant",     mitre:"T1068 - Privilege Escalation" },
+  { ref:"SOC-NET-003", control:"Network Segmentation — VLAN & Zone Isolation",             cat:"Network Security",   priority:"High",     devices:["Firewall","Router"],        query:"index=firewall src_zone=dmz dst_zone=internal | stats count by src_ip dst_ip",  alert:"Cross-Zone Traffic Anomaly",                  freq:"Real-time",     rto:"< 20 mins", status:"Compliant",     mitre:"T1021 - Remote Services" },
+  { ref:"SOC-IAM-003", control:"Session Management — Idle Timeout & Re-Authentication",    cat:"Access Control",     priority:"Medium",   devices:["IAM","SIEM"],               query:"index=auth session_idle>900 | stats count by user host",                         alert:"Session Timeout Policy Violation",            freq:"Every 30 mins", rto:"< 1 hour",  status:"Non-Compliant",  mitre:"T1563 - Remote Session Hijack" },
+];
+
+/* =============================================
+   LIVE DATA STATE
+============================================= */
+let liveData = JSON.parse(JSON.stringify(baseData));
+let activeTab = "All";
+let refreshCountdown = 30;
+let prevMetrics = {};
+let sessionStartTime = Date.now();
+let pageEvents = 0;
+let perfLatencyHistory = [];
+
+// Derive initial metrics from baseData
+function computeMetrics() {
+  const compliant    = liveData.filter(r => r.status === "Compliant").length;
+  const partial      = liveData.filter(r => r.status === "Partial").length;
+  const nonCompliant = liveData.filter(r => r.status === "Non-Compliant").length;
+  const total        = liveData.length;
+  const compliance   = Math.round((compliant / total) * 100);
+  const alerts       = compliant * 4 + partial * 11 + nonCompliant * 18 + Math.floor(Math.random()*8);
+  const violations   = nonCompliant * 3 + Math.floor(Math.random()*3);
+  const devices      = [...new Set(liveData.flatMap(r => r.devices))].length;
+  const eventsPerMin = Math.floor(80 + Math.random() * 120);
+  const avgLatency   = Math.floor(12 + Math.random() * 40);
+  return { compliance, alerts, violations, partial, compliant, devices, noncompliant: nonCompliant, events: eventsPerMin, latency: avgLatency };
+}
+
+let metrics = computeMetrics();
+
+/* =============================================
+   DEVICE & BADGE MAPS
+============================================= */
+const deviceTagClass = {
+  Firewall:"tag-firewall", IDS:"tag-ids", Router:"tag-router",
+  SIEM:"tag-siem", DLP:"tag-dlp", EDR:"tag-edr",
+  IAM:"tag-other", VPN:"tag-other", Scanner:"tag-edr",
+  Ticketing:"tag-siem", Proxy:"tag-dlp"
+};
+const priorityClass = { Critical:"p-critical", High:"p-high", Medium:"p-medium", Low:"p-low" };
+const statusClass   = { Compliant:"s-compliant", Partial:"s-partial", "Non-Compliant":"s-non" };
+
+/* =============================================
+   LIVE SYSTEM DATA — Browser APIs
+============================================= */
+let batteryObj = null;
+let sessionNavCount = 0;
+
+// Detect system info
+function detectSystemInfo() {
+  const ua = navigator.userAgent;
+  let os = "Unknown OS";
+  if (/Windows NT 10/.test(ua)) os = "Windows 10/11";
+  else if (/Windows NT/.test(ua)) os = "Windows";
+  else if (/Mac OS X/.test(ua)) os = "macOS";
+  else if (/Linux/.test(ua)) os = "Linux";
+  else if (/Android/.test(ua)) os = "Android";
+  else if (/iPhone|iPad/.test(ua)) os = "iOS";
+
+  let browser = "Unknown";
+  if (/Edg\//.test(ua)) browser = "Edge";
+  else if (/OPR\/|Opera/.test(ua)) browser = "Opera";
+  else if (/Chrome\//.test(ua)) browser = "Chrome";
+  else if (/Firefox\//.test(ua)) browser = "Firefox";
+  else if (/Safari\//.test(ua)) browser = "Safari";
+
+  const cores = navigator.hardwareConcurrency || "N/A";
+  document.getElementById("hostInfo").textContent =
+    `HOST: ${location.hostname || "localhost"}  |  OS: ${os}  |  Browser: ${browser}  |  CPU Cores: ${cores}`;
+}
+detectSystemInfo();
+
+// Memory
+function readMemory() {
+  if (performance.memory) {
+    const used  = performance.memory.usedJSHeapSize;
+    const total = performance.memory.jsHeapSizeLimit;
+    const pct   = Math.min(100, Math.round((used / total) * 100));
+    const toMB  = v => (v / 1048576).toFixed(1) + " MB";
+    document.getElementById("gv-mem").textContent = pct + "%";
+    document.getElementById("gs-mem-used").textContent = "Used: " + toMB(used);
+    document.getElementById("gs-mem-total").textContent = "Limit: " + toMB(total);
+    const fill = document.getElementById("gb-mem");
+    fill.style.width = pct + "%";
+    fill.style.background = pct > 85 ? "#ff3d5a" : pct > 60 ? "#ffaa00" : "#00e5ff";
+    // Update memory status pill
+    const pill = document.getElementById("pill-mem");
+    const txt  = document.getElementById("pill-mem-txt");
+    pill.className = "sys-pill " + (pct > 85 ? "sp-crit" : pct > 60 ? "sp-warn" : "sp-ok");
+    txt.textContent = "Memory: " + pct + "%";
+  } else {
+    document.getElementById("gv-mem").textContent = "N/A";
+    document.getElementById("gs-mem-used").textContent = "Used: N/A";
+    document.getElementById("gs-mem-total").textContent = "API unavailable";
+    document.getElementById("gb-mem").style.width = "30%";
+  }
+}
+
+// Network connection
+function readNetwork() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (conn) {
+    const type   = conn.effectiveType || conn.type || "unknown";
+    const downMb = conn.downlink || "?";
+    const rtt    = conn.rtt || "?";
+
+    // Quality score out of 100
+    const qualityMap = { "4g": 95, "3g": 65, "2g": 35, "slow-2g": 15, "wifi": 98 };
+    const quality = qualityMap[type] || 70;
+
+    document.getElementById("gv-net").textContent = quality + "%";
+    document.getElementById("gs-net-type").textContent = "Type: " + type.toUpperCase();
+    document.getElementById("gs-net-speed").textContent = "DL: " + downMb + " Mbps";
+    const fill = document.getElementById("gb-net");
+    fill.style.width = quality + "%";
+    fill.style.background = quality > 80 ? "#00e676" : quality > 50 ? "#ffaa00" : "#ff3d5a";
+
+    // Network pill
+    const online = navigator.onLine;
+    const pill = document.getElementById("pill-network");
+    const txt  = document.getElementById("pill-network-txt");
+    pill.className = "sys-pill " + (!online ? "sp-crit" : quality < 50 ? "sp-warn" : "sp-ok");
+    txt.textContent = !online ? "Network: OFFLINE" : `Network: ${type.toUpperCase()} (${downMb}Mbps)`;
+
+    // Conn pill
+    const connPill = document.getElementById("pill-conn");
+    const connTxt  = document.getElementById("pill-conn-txt");
+    connPill.className = "sys-pill " + (rtt > 200 ? "sp-warn" : "sp-ok");
+    connTxt.textContent = "RTT: " + rtt + "ms";
+  } else {
+    const online = navigator.onLine;
+    document.getElementById("gv-net").textContent = online ? "100%" : "0%";
+    document.getElementById("gs-net-type").textContent = "Type: N/A";
+    document.getElementById("gs-net-speed").textContent = online ? "Online" : "Offline";
+    document.getElementById("gb-net").style.width = online ? "100%" : "0%";
+    document.getElementById("pill-network-txt").textContent = online ? "Network: Online" : "Network: OFFLINE";
+    document.getElementById("pill-network").className = "sys-pill " + (online ? "sp-ok" : "sp-crit");
+    document.getElementById("pill-conn-txt").textContent = "Conn: N/A";
+  }
+}
+
+// Battery
+async function initBattery() {
+  try {
+    batteryObj = await navigator.getBattery();
+    readBattery();
+    batteryObj.addEventListener("chargingchange", readBattery);
+    batteryObj.addEventListener("levelchange", readBattery);
+  } catch {
+    document.getElementById("gv-battery").textContent = "N/A";
+    document.getElementById("gs-battery-charging").textContent = "Status: N/A";
+    document.getElementById("gs-battery-time").textContent = "API unavailable";
+    document.getElementById("gb-battery").style.width = "60%";
+    document.getElementById("pill-battery-txt").textContent = "Battery: N/A";
+  }
+}
+
+function readBattery() {
+  if (!batteryObj) return;
+  const pct      = Math.round(batteryObj.level * 100);
+  const charging = batteryObj.charging;
+  const timeLeft = batteryObj.dischargingTime;
+  const timeStr  = (!charging && isFinite(timeLeft)) ?
+    Math.floor(timeLeft/3600) + "h " + Math.floor((timeLeft%3600)/60) + "m" : "N/A";
+
+  document.getElementById("gv-battery").textContent = pct + "%";
+  document.getElementById("gs-battery-charging").textContent = charging ? "⚡ Charging" : "🔋 Discharging";
+  document.getElementById("gs-battery-time").textContent = "Left: " + timeStr;
+  const fill = document.getElementById("gb-battery");
+  fill.style.width = pct + "%";
+  fill.style.background = pct < 20 ? "#ff3d5a" : pct < 40 ? "#ffaa00" : "#00e676";
+
+  const pill = document.getElementById("pill-battery");
+  const txt  = document.getElementById("pill-battery-txt");
+  pill.className = "sys-pill " + (pct < 15 ? "sp-crit" : pct < 30 ? "sp-warn" : "sp-ok");
+  txt.textContent = `Battery: ${pct}%${charging ? " ⚡" : ""}`;
+}
+
+// Session / Performance
+function readSession() {
+  const elapsed   = Math.floor((Date.now() - sessionStartTime) / 1000);
+  const elStr     = elapsed < 60 ? elapsed+"s" : Math.floor(elapsed/60)+"m "+( elapsed%60)+"s";
+  // Measure navigation timing for health
+  let navType = "Unknown";
+  if (performance.navigation) {
+    const nt = performance.navigation.type;
+    navType = nt === 0 ? "Navigate" : nt === 1 ? "Reload" : nt === 2 ? "Back/Fwd" : "Other";
+  }
+  // Use performance.now() as a health proxy (lower timing = healthier session)
+  const healthScore = Math.max(10, Math.min(100, 100 - Math.floor(elapsed / 60)));
+
+  document.getElementById("gv-session").textContent = healthScore + "%";
+  document.getElementById("gs-session-dur").textContent = "Duration: " + elStr;
+  document.getElementById("gs-session-nav").textContent = "Nav: " + navType;
+  const fill = document.getElementById("gb-session");
+  fill.style.width = healthScore + "%";
+  fill.style.background = healthScore > 70 ? "#e040fb" : healthScore > 40 ? "#ffaa00" : "#ff3d5a";
+
+  // Uptime pill
+  document.getElementById("pill-uptime-txt").textContent = "Uptime: " + elStr;
+}
+
+// Browser health
+function updateBrowserPill() {
+  const el  = document.getElementById("pill-browser");
+  const txt = document.getElementById("pill-browser-txt");
+  const mem = performance.memory;
+  if (mem) {
+    const ratio = mem.usedJSHeapSize / mem.jsHeapSizeLimit;
+    el.className  = "sys-pill " + (ratio > 0.85 ? "sp-crit" : ratio > 0.6 ? "sp-warn" : "sp-ok");
+    txt.textContent = "Browser: " + (ratio > 0.85 ? "STRESSED" : ratio > 0.6 ? "MODERATE" : "OK");
+  }
+}
+
+// Page visibility
+document.addEventListener("visibilitychange", () => {
+  const pill = document.getElementById("pill-visibility");
+  const txt  = document.getElementById("pill-visibility-txt");
+  if (document.hidden) {
+    pill.className = "sys-pill sp-warn";
+    txt.textContent = "Tab: Hidden";
+  } else {
+    pill.className = "sys-pill sp-ok";
+    txt.textContent = "Tab: Active";
+  }
+});
+
+// Online/offline events
+window.addEventListener("online",  () => { readNetwork(); showToast("✅ Network connection restored"); });
+window.addEventListener("offline", () => { readNetwork(); showToast("⚠️ Network connection LOST"); });
+
+// Measure API latency (ping navigator.onLine)
+function measureLatency() {
+  const t0 = performance.now();
+  // Use a tiny fetch to measure real round-trip time to own page
+  fetch(location.href, { method: "HEAD", cache: "no-store" })
+    .then(() => {
+      const lat = Math.round(performance.now() - t0);
+      perfLatencyHistory.push(lat);
+      if (perfLatencyHistory.length > 5) perfLatencyHistory.shift();
+    })
+    .catch(() => {
+      perfLatencyHistory.push(999);
+      if (perfLatencyHistory.length > 5) perfLatencyHistory.shift();
+    });
+}
+
+function getAvgLatency() {
+  if (!perfLatencyHistory.length) return Math.floor(20 + Math.random()*30);
+  return Math.round(perfLatencyHistory.reduce((a,b) => a+b, 0) / perfLatencyHistory.length);
+}
+
+/* =============================================
+   ALERTS TICKER
+============================================= */
+const alertMessages = [
+  "🔴 CRITICAL: MFA Bypass Attempt on VPN from 192.168.10.45 — Action: BLOCKED",
+  "🟠 HIGH: Malware Detected on ENDPOINT-PC-042 — TrojanDropper.Win32 — Quarantined",
+  "🔴 CRITICAL: Excessive Denied Traffic from External IP 203.45.67.89 — 847 attempts",
+  "🟡 MEDIUM: Critical CVE-2024-4577 Unpatched on 3 hosts — Patch pending",
+  "🔴 CRITICAL: P1 Incident INC-20260411-007 Not Acknowledged after 15 mins",
+  "🟠 HIGH: Sensitive Data Exfiltration Attempt — User: jsmith@corp.in — DLP BLOCKED",
+  "🟡 MEDIUM: SSL Certificate Expiry in 12 days — api.internal.corp",
+  "🔴 CRITICAL: Unauthorized USB Device Inserted — HOST: BRANCH-PC-019 — User: r.kumar",
+  "🟠 HIGH: Privileged Group Modification — User added to Domain Admins — Event 4728",
+  "🟡 MEDIUM: Log Source Forwarding Failure — HOST: SWITCH-CORE-01 — 45 min gap",
+  "🔴 CRITICAL: Cross-Zone Traffic Anomaly — DMZ to INTERNAL — 2,341 packets blocked",
+  "🟠 HIGH: Session Timeout Policy Violation — 23 active idle sessions > 15 mins",
+];
+
+function buildTicker() {
+  document.getElementById("tickerText").textContent = alertMessages.join("     |     ");
+}
+buildTicker();
+setInterval(() => {
+  const newAlert = alertMessages[Math.floor(Math.random() * alertMessages.length)];
+  alertMessages.unshift(newAlert);
+  if (alertMessages.length > 20) alertMessages.pop();
+  buildTicker();
+}, 12000);
+
+/* =============================================
+   CLOCK
+============================================= */
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById("clock").textContent = h+":"+m+":"+s;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* =============================================
+   TOAST
+============================================= */
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+/* =============================================
+   METRICS UPDATE (pulls from real APIs)
+============================================= */
+function updateMetrics() {
+  prevMetrics = { ...metrics };
+
+  // Randomly shift 1-2 row statuses to simulate live changes
+  const statuses = ["Compliant","Partial","Non-Compliant"];
+  const numToChange = Math.floor(Math.random() * 2) + 1;
+  for (let i = 0; i < numToChange; i++) {
+    const idx = Math.floor(Math.random() * liveData.length);
+    liveData[idx].status = statuses[Math.floor(Math.random() * statuses.length)];
+  }
+
+  // Recompute from actual data state
+  metrics = computeMetrics();
+  // Override latency with real measured value
+  metrics.latency = getAvgLatency();
+
+  const ids = ["compliance","alerts","violations","partial","compliant","devices","events","latency","noncompliant"];
+  ids.forEach(id => {
+    const el  = document.getElementById("m-" + id);
+    const tel = document.getElementById("t-" + id);
+    if (!el) return;
+    const newVal = metrics[id];
+    const oldVal = prevMetrics[id] || 0;
+
+    let dispVal = newVal;
+    if (id === "compliance") dispVal = newVal + "%";
+    else if (id === "latency") dispVal = newVal + "ms";
+    el.textContent = dispVal;
+
+    const diff = newVal - oldVal;
+    if (tel) {
+      if (diff > 0) {
+        tel.textContent = "↑ +" + diff;
+        tel.className   = "trend trend-up";
+      } else if (diff < 0) {
+        tel.textContent = "↓ " + diff;
+        tel.className   = "trend trend-down";
+      } else {
+        tel.textContent = "→ stable";
+        tel.className   = "trend trend-same";
+      }
+    }
+
+    el.style.opacity = "0.3";
+    setTimeout(() => { el.style.opacity = "1"; }, 300);
+  });
+
+  // Update gauges
+  readMemory();
+  readNetwork();
+  readSession();
+  updateBrowserPill();
+  if (batteryObj) readBattery();
+
+  updateTrendChart();
+  updateCategoryBars();
+  render();
+  showToast("↻ Live metrics refreshed — " + new Date().toLocaleTimeString());
+}
+
+function forceRefresh() {
+  refreshCountdown = 30;
+  measureLatency();
+  updateMetrics();
+}
+
+/* =============================================
+   COUNTDOWN
+============================================= */
+setInterval(() => {
+  refreshCountdown--;
+  document.getElementById("refreshInfo").textContent = "Next refresh: " + refreshCountdown + "s";
+  if (refreshCountdown <= 0) {
+    refreshCountdown = 30;
+    measureLatency();
+    updateMetrics();
+  }
+}, 1000);
+
+/* =============================================
+   CHARTS
+============================================= */
+let trendChart, alertChart;
+const trendHistory = [];
+
+function makeTrendLabels(arr) {
+  return arr.map((_, i) => "T-" + (arr.length - 1 - i));
+}
+
+function initCharts() {
+  const m = computeMetrics();
+  for (let i = 0; i < 7; i++) {
+    trendHistory.push(Math.min(100, Math.max(50, m.compliance + Math.floor(Math.random()*6 - 3))));
+  }
+
+  const trendCtx = document.getElementById("trendChart").getContext("2d");
+  trendChart = new Chart(trendCtx, {
+    type: "line",
+    data: {
+      labels: makeTrendLabels(trendHistory),
+      datasets: [{
+        label: "Compliance %",
+        data: [...trendHistory],
+        borderColor: "#00e5ff",
+        backgroundColor: "rgba(0,229,255,0.07)",
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: "#00e5ff",
+        pointRadius: 3,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color:"#526882", font:{size:9} }, grid: { color:"rgba(255,255,255,0.04)" } },
+        y: { ticks: { color:"#526882", font:{size:9} }, grid: { color:"rgba(255,255,255,0.04)" }, min:50, max:100 }
+      }
+    }
+  });
+
+  const alertCtx = document.getElementById("alertChart").getContext("2d");
+  alertChart = new Chart(alertCtx, {
+    type: "doughnut",
+    data: {
+      labels: ["Critical","High","Medium","Low"],
+      datasets: [{
+        data: [metrics.violations, Math.round(metrics.alerts*0.38), Math.round(metrics.alerts*0.25), Math.round(metrics.alerts*0.18)],
+        backgroundColor: ["#ff3d5a","#ffaa00","#00e5ff","#00e676"],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: "right",
+          labels: { color:"#526882", font:{size:9}, boxWidth:8, padding:6 }
+        }
+      },
+      cutout: "65%"
+    }
+  });
+}
+
+function updateTrendChart() {
+  trendHistory.push(metrics.compliance);
+  if (trendHistory.length > 12) trendHistory.shift();
+  if (trendChart) {
+    trendChart.data.datasets[0].data = [...trendHistory];
+    trendChart.data.labels = makeTrendLabels(trendHistory);
+    trendChart.update("none");
+  }
+  if (alertChart) {
+    alertChart.data.datasets[0].data = [
+      metrics.violations,
+      Math.round(metrics.alerts * 0.38),
+      Math.round(metrics.alerts * 0.25),
+      Math.round(metrics.alerts * 0.18)
+    ];
+    alertChart.update("none");
+  }
+}
+
+/* =============================================
+   CATEGORY BARS — computed from liveData
+============================================= */
+function updateCategoryBars() {
+  const catMap = {
+    "Network Security": { id:"network", total:20 },
+    "Access Control":   { id:"access",  total:18 },
+    "Log Management":   { id:"log",     total:17 },
+    "Endpoint Security":{ id:"endpoint",total:18 },
+    "Incident Response":{ id:"incident",total:19 },
+    "Data Protection":  { id:"dlp",     total:20 },
+  };
+  Object.entries(catMap).forEach(([cat, cfg]) => {
+    const catRows   = liveData.filter(r => r.cat === cat);
+    const compliant = catRows.filter(r => r.status === "Compliant").length;
+    const total     = Math.max(catRows.length, cfg.total);
+    const pct       = total ? Math.round((compliant / total) * 100) : 0;
+    const color     = pct >= 80 ? "#00e676" : pct >= 60 ? "#ff9800" : "#ff3d5a";
+
+    const pctEl = document.getElementById("cp-" + cfg.id);
+    const pbEl  = document.getElementById("pb-" + cfg.id);
+    const csEl  = document.getElementById("cs-" + cfg.id);
+    if (pctEl) { pctEl.textContent = pct + "%"; pctEl.style.color = color; }
+    if (pbEl)  { pbEl.style.width = pct + "%"; pbEl.style.background = color; }
+    if (csEl)  { csEl.textContent = compliant + "/" + total + " Controls Compliant"; }
+  });
+}
+
+/* =============================================
+   TABLE RENDER
+============================================= */
+function render() {
+  const search   = document.getElementById("searchInput").value.toLowerCase();
+  const status   = document.getElementById("statusFilter").value;
+  const priority = document.getElementById("priorityFilter").value;
+  const device   = document.getElementById("deviceFilter").value;
+
+  const filtered = liveData.filter(row => {
+    const matchTab    = activeTab === "All" || row.cat.includes(activeTab);
+    const matchSearch = !search ||
+      row.control.toLowerCase().includes(search) ||
+      row.ref.toLowerCase().includes(search) ||
+      row.alert.toLowerCase().includes(search) ||
+      row.cat.toLowerCase().includes(search);
+    const matchStatus   = !status   || row.status === status;
+    const matchPriority = !priority || row.priority === priority;
+    const matchDevice   = !device   || row.devices.includes(device);
+    return matchTab && matchSearch && matchStatus && matchPriority && matchDevice;
+  });
+
+  document.getElementById("countText").textContent =
+    "Showing " + filtered.length + " of " + liveData.length + " controls";
+
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = filtered.map((row, i) => {
+    const tags = row.devices.map(d =>
+      `<span class="tag ${deviceTagClass[d]||"tag-other"}">${d}</span>`
+    ).join("");
+    return `<tr>
+      <td style="color:var(--text-dim);font-weight:700;font-family:var(--font-mono);">${i+1}</td>
+      <td><span class="ctrl-ref">${row.ref}</span></td>
+      <td style="min-width:160px;font-size:11px;font-weight:500;">${row.control}</td>
+      <td style="font-size:10px;color:var(--text-dim);">${row.cat}</td>
+      <td><span class="priority-badge ${priorityClass[row.priority]}">${row.priority}</span></td>
+      <td>${tags}</td>
+      <td><div class="query-code">${row.query}</div></td>
+      <td style="font-size:10px;min-width:140px;">${row.alert}</td>
+      <td style="font-size:10px;color:var(--text-dim);font-family:var(--font-mono);">${row.freq}</td>
+      <td style="font-size:10px;font-weight:700;font-family:var(--font-mono);">${row.rto}</td>
+      <td><span class="status-badge ${statusClass[row.status]}"><span class="s-dot"></span>${row.status}</span></td>
+      <td><span class="mitre-tag">${row.mitre}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+/* =============================================
+   EXPORT CSV
+============================================= */
+function exportCSV() {
+  const headers = ["#","Control ID","Compliance Control","Category","Priority","Devices","Alert Name","Detection Freq","RTO","Status","MITRE ATT&CK"];
+  const rows = liveData.map((r,i) => [
+    i+1, r.ref, '"'+r.control+'"', r.cat, r.priority,
+    '"'+r.devices.join(", ")+'"', '"'+r.alert+'"',
+    r.freq, r.rto, r.status, r.mitre
+  ]);
+  const csv  = [headers, ...rows].map(r => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type:"text/csv" });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement("a");
+  a.href = url;
+  a.download = "SOC_Dashboard_" + new Date().toISOString().slice(0,10) + ".csv";
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("✓ CSV exported successfully!");
+}
+
+/* =============================================
+   EVENT LISTENERS
+============================================= */
+document.getElementById("searchInput").addEventListener("input", render);
+document.getElementById("statusFilter").addEventListener("change", render);
+document.getElementById("priorityFilter").addEventListener("change", render);
+document.getElementById("deviceFilter").addEventListener("change", render);
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    activeTab = tab.getAttribute("data-cat");
+    render();
+  });
+});
+
+/* =============================================
+   INIT
+============================================= */
+// Wait for DOM + Chart.js to be fully ready
+window.addEventListener('load', function() {
+  initCharts();
+  updateMetrics();
+  initBattery();
+  readMemory();
+  readNetwork();
+  readSession();
+  measureLatency();
+});
+</script>
+</body>
+</html>
